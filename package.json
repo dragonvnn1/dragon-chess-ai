@@ -1,0 +1,21 @@
+{
+  "name": "dragon-chess-ai",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test",
+    "build": "node prepare-engine.mjs && vite build",
+    "dev": "node prepare-engine.mjs && vite"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.0",
+    "chess.js": "1.4.0",
+    "stockfish": "19.0.1",
+    "vite": "8.4.1"
+  }
+}

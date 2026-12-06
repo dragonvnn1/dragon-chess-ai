@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Thi đấu cờ vua, luyện tập và phân tích cùng Stockfish."><link rel="icon" href="/crest.svg"><title>Dragon Chess AI</title></head>
+<body>
+<header class="top">
+ <a class="brand" href="./"><img class="crest" src="/crest.svg" alt=""><span>DRAGON <strong>CHESS AI</strong></span></a>
+ <nav aria-label="Điều hướng"><button data-page="play" class="nav current">Thi đấu</button><button data-page="rank" class="nav">Xếp hạng</button><button data-page="friends" class="nav">Bạn bè</button><button data-page="history" class="nav">Lịch sử</button><button data-page="admin" class="nav" id="admin-tab" hidden>Quản trị</button></nav>
+ <div class="top-actions"><button id="theme" aria-label="Đổi giao diện">◐</button><button id="account" class="solid">Đăng nhập</button></div>
+</header>
+<main>
+ <div id="announcement" hidden></div>
+ <section class="intro"><div><h1>Đấu trường <em>Dragon</em></h1><p>Thi đấu trực tuyến, luyện tập với máy và phân tích ván cờ.</p></div><div class="status"><span></span><b id="network">Đang kết nối</b></div></section>
+ <div id="play"><div class="arena">
+ <section class="board-area" aria-label="Bàn cờ">
+  <div class="player"><span class="piece-mark">♞</span><div><b id="opponent">Quân đen</b><small id="opponent-detail">Đen</small></div><time id="opponent-clock">10:00</time></div>
+  <div class="board-frame"><div id="board" class="board"></div><svg id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg></div>
+  <div class="player"><span class="piece-mark">♘</span><div><b id="player">Quân trắng</b><small id="player-detail">Trắng</small></div><time id="player-clock">10:00</time></div>
+ </section>
+ <aside class="sidebar">
+  <section class="card controls"><h2>Chơi cờ</h2><div class="tabs"><button id="online-mode" class="chosen">Trực tuyến</button><button id="train-mode">Luyện tập</button><button id="analysis-mode">Phân tích</button></div>
+   <div id="room-controls"><h3>Thời gian mỗi bên</h3><div id="minutes" class="choices"></div><h3>Thiết lập phòng</h3><div class="pair"><select id="color" aria-label="Màu quân"><option value="w">Quân trắng</option><option value="b">Quân đen</option></select><select id="mode" aria-label="Chế độ AI"><option value="classic">Classic</option><option value="full_ai">Full AI</option><option value="owner_ai" hidden>Owner AI</option></select></div>
+   <label id="consent-row" hidden><input id="consent" type="checkbox"> Tôi đồng ý sử dụng AI trong phòng này</label>
+   <button id="create-room" class="solid wide">Tạo phòng riêng</button><form id="join-form" class="pair"><input name="code" placeholder="Nhập mã phòng" aria-label="Mã phòng" required><button>Vào phòng</button></form>
+   <div id="room-info" hidden></div><div id="invites"></div></div>
+   <div id="game-controls" hidden><p id="game-state"></p><div class="wrap" id="game-actions"></div></div>
+   <div id="engine-controls" hidden><label>Độ mạnh Stockfish <input id="skill" type="range" min="0" max="20" value="7"></label>
+   <div class="wrap"><button id="hint">Phân tích vị trí</button><button id="review" hidden>Rà soát sai lầm</button><button id="restart">Ván mới</button></div>
+   <div id="evaluation" hidden><div class="eval-track"><i id="evaluation-fill"></i></div><p id="evaluation-text"></p><ol id="lines"></ol></div></div>
+  </section>
+  <section class="card log"><div class="section-head"><h2>Nước đi</h2><button id="export" disabled>Tải PGN</button></div><div id="moves"><p>Chưa có nước đi.</p></div><div class="wrap board-tools"><button id="flip">Đảo bàn</button><button id="sound" aria-pressed="true">Âm thanh bật</button></div></section>
+ </aside></div></div>
+ <section id="listing" class="card" hidden></section>
+ <p id="notification" role="status" hidden></p>
+</main>
+<dialog id="dialog"><div id="dialog-content"></div></dialog>
+<script type="module" src="/src.js"></script>
+</body></html>
