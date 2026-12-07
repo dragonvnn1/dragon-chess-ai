@@ -11,18 +11,19 @@
  <div id="announcement" hidden></div>
  <section class="intro"><div><h1>Đấu trường <em>Dragon</em></h1><p>Thi đấu trực tuyến, luyện tập với máy và phân tích ván cờ.</p></div><div class="status"><span></span><b id="network">Đang kết nối</b></div></section>
  <div id="play"><div class="arena">
- <section class="board-area" aria-label="Bàn cờ">
+ <section id="waiting" class="card waiting" hidden></section>
+ <section id="board-area" class="board-area" aria-label="Bàn cờ">
   <div class="player"><span class="piece-mark">♞</span><div><b id="opponent">Quân đen</b><small id="opponent-detail">Đen</small></div><time id="opponent-clock">10:00</time></div>
-  <div class="board-guide"><strong id="board-turn" role="status"></strong><small id="board-help"></small></div>
+  <div class="board-guide"><strong id="board-turn" role="status"></strong><small id="board-help"></small><div id="coach-controls" hidden><div class="wrap"><button id="coach" class="solid" aria-pressed="false">AI chỉ nước</button></div><p id="coach-step" aria-live="polite" hidden></p></div></div>
   <div class="board-frame"><div id="board" class="board"></div><svg id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg></div>
   <div class="player"><span class="piece-mark">♘</span><div><b id="player">Quân trắng</b><small id="player-detail">Trắng</small></div><time id="player-clock">10:00</time></div>
  </section>
  <aside class="sidebar">
-  <section class="card controls"><h2>Chơi cờ</h2><div class="tabs"><button id="online-mode" class="chosen">Trực tuyến</button><button id="train-mode">Luyện tập</button><button id="analysis-mode">Phân tích</button></div>
-   <div id="room-controls"><h3>Thời gian mỗi bên</h3><div id="minutes" class="choices"></div><h3>Thiết lập phòng</h3><div class="pair"><select id="color" aria-label="Màu quân"><option value="w">Quân trắng</option><option value="b">Quân đen</option></select><select id="mode" aria-label="Chế độ AI"><option value="classic">Classic</option><option value="full_ai">Full AI</option><option value="owner_ai" hidden>Owner AI</option></select></div>
+  <section class="card controls"><h2 id="play-title">Chơi cờ</h2><div class="tabs"><button id="online-mode" class="chosen">Trực tuyến</button><button id="train-mode">Luyện tập</button><button id="analysis-mode">Phân tích</button></div>
+   <div id="room-controls"><div id="room-setup"><h3>Thời gian mỗi bên</h3><div id="minutes" class="choices"></div><h3>Thiết lập phòng</h3><div class="pair"><select id="color" aria-label="Màu quân"><option value="w">Quân trắng</option><option value="b">Quân đen</option></select><select id="mode" aria-label="Chế độ AI"><option value="classic">Classic</option><option value="full_ai">Full AI</option><option value="owner_ai" hidden>Owner AI</option></select></div>
    <label id="consent-row" hidden><input id="consent" type="checkbox"> Tôi đồng ý sử dụng AI trong phòng này</label>
    <button id="create-room" class="solid wide">Tạo phòng riêng</button><form id="join-form" class="pair"><input name="code" placeholder="Nhập mã phòng" aria-label="Mã phòng" required><button>Vào phòng</button></form>
-   <div id="room-info" hidden></div><div id="invites"></div></div>
+   <p id="mode-explanation" class="mode-explanation"></p></div><div id="room-info" hidden></div><div id="invites"></div></div>
    <div id="game-controls" hidden><p id="game-state"></p><div class="wrap" id="game-actions"></div></div>
    <div id="engine-controls" hidden><label>Độ mạnh Stockfish <input id="skill" type="range" min="0" max="20" value="7"></label>
    <div class="wrap"><button id="hint">Phân tích vị trí</button><button id="review" hidden>Rà soát sai lầm</button><button id="restart">Ván mới</button></div>
