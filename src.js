@@ -1,4 +1,5 @@
 import './style.css';
+import {describeResult} from './game-result.js';
 import {Chess} from 'chess.js';
 import {createClient} from '@supabase/supabase-js';
 import {url,key} from './config.js';
@@ -88,12 +89,13 @@ function showBoard(animate=false){
     ? last.isEnPassant()?last.to[0]+last.from[1]:last.to
     : null;
   const focus=document.activeElement?.dataset.square;
+  const checked=chess.inCheck()?chess.findPiece({type:'k',color:chess.turn()})[0]:null;
   const markup=Array.from({length:64},(_,i)=>{
     const r=i>>3,c=i%8,sq=squareAt(r,c),p=chess.get(sq);
     const choice=targets.get(sq);
-    const cls=['square',(r+c)%2?'dark':'',selected===sq?'selected':'',choice?'legal':'',choice?.captured?'capture-target':'',last&&[last.from,last.to].includes(sq)?'last':'',capturedSquare===sq?'last-capture':''].join(' ');
+    const cls=['square',(r+c)%2?'dark':'',selected===sq?'selected':'',choice?'legal':'',choice?.captured?'capture-target':'',last&&[last.from,last.to].includes(sq)?'last':'',capturedSquare===sq?'last-capture':'',checked===sq?'in-check':''].join(' ');
     const captureLabel=choice?.captured?' · Có thể ăn quân':capturedSquare===sq?' · Quân vừa bị ăn':'';
-    return '<button class="'+cls+'" data-square="'+sq+'" aria-label="'+sq+(p?' '+(p.color==='w'?'trắng':'đen')+' '+figures[p.type]:'')+captureLabel+'">'+(p?'<span class="piece '+(p.color==='w'?'white':'')+'">'+figures[p.type]+'</span>':'')+(c===0?'<span class="coord">'+sq[1]+'</span>':'')+(r===7?'<span class="coord file">'+sq[0]+'</span>':'')+'</button>';
+    return '<button class="'+cls+'" data-square="'+sq+'" aria-label="'+sq+(p?' '+(p.color==='w'?'trắng':'đen')+' '+figures[p.type]:'')+captureLabel+(checked===sq?' · Vua đang bị chiếu':'')+'">'+(p?'<span class="piece '+(p.color==='w'?'white':'')+'">'+figures[p.type]+'</span>':'')+(c===0?'<span class="coord">'+sq[1]+'</span>':'')+(r===7?'<span class="coord file">'+sq[0]+'</span>':'')+'</button>';
   }).join('');
   if(markup===boardMarkup)return;
   boardMarkup=markup;
@@ -146,6 +148,8 @@ function render(animate=false){
 
   $('room-controls').hidden=localMode!=='online'||!!match;
   $('game-controls').hidden=!match;
+  const outcome=gameOutcome();
+  renderResult(outcome);
   $('engine-controls').hidden=!modeActive();
   $('hint').disabled=busy;
   $('restart').hidden=!!match;
@@ -163,24 +167,43 @@ function render(animate=false){
     const [name,detail]=label(c);$(who).textContent=name;$(who+'-detail').textContent=detail;
   }
   if(match){
-    $('game-state').textContent=match.status==='finished'?[match.result,reasons[match.reason]??match.reason].filter(Boolean).join(' · '):(match.mode==='owner_ai'&&ownsAssist(match)?modes.owner_ai:gameModeLabel(match.mode))+' · '+(chess.turn()===mine()?'Đến lượt bạn':'Đến lượt đối thủ')+(chess.inCheck()?' · Chiếu!':'');
-    if(match.status==='finished')$('game-actions').innerHTML='<button data-game="rematch">Đấu lại</button><button data-game="leave">Về sảnh</button>';
+    $('game-state').hidden=!!outcome;
+    $('game-state').textContent=outcome?'':(match.mode==='owner_ai'&&ownsAssist(match)?modes.owner_ai:gameModeLabel(match.mode))+' · '+(chess.turn()===mine()?'Đến lượt bạn':'Đến lượt đối thủ')+(chess.inCheck()?' · Chiếu!':'');
+    if(match.status==='finished')$('game-actions').innerHTML=(match.mode!=='owner_ai'||ownsAssist(match)?'<button class="solid" data-game="rematch">Đấu lại</button>':'')+'<button data-game="leave">Về sảnh</button>';
     else $('game-actions').innerHTML=(match.draw_by===userId()?'<span>Đã xin hòa</span>':match.draw_by?'<button data-game="accept_draw">Đồng ý hòa</button>':'<button data-game="offer">Xin hòa</button>')+'<button data-game="resign">Đầu hàng</button><button data-game="leave">Về sảnh</button>';
   }
   $('consent-row').hidden=$('mode').value==='classic';
   $('minutes').innerHTML=[1,3,5,10,15,30].map(n=>'<button data-minutes="'+n+'" class="'+(minutes===n?'chosen':'')+'">'+n+'′</button>').join('');
   $('sound').textContent=soundOn?'Âm thanh bật':'Âm thanh tắt';$('sound').setAttribute('aria-pressed',soundOn);
-  showBoard(animate);renderArrow();showMoves();showCaptures();renderTurn();renderCoach();clocks();
+  showBoard(animate);renderArrow();showMoves();showCaptures();renderTurn(outcome);renderCoach();clocks();
 }
-function renderTurn(){
+function gameOutcome(){
+  if(match)return match.status==='finished'?describeResult(match.result,match.reason,mine()):null;
+  if(localMode==='online'||!chess.isGameOver())return null;
+  const perspective=localMode==='training'?'w':null;
+  if(chess.isCheckmate())return describeResult(chess.turn()==='w'?'0-1':'1-0','checkmate',perspective);
+  const reason=chess.isStalemate()?'stalemate':chess.isInsufficientMaterial()?'material':chess.isThreefoldRepetition()?'repetition':chess.isDrawByFiftyMoves()?'fifty':'draw';
+  return describeResult('1/2-1/2',reason,perspective);
+}
+function renderResult(outcome){
+  const panel=$('result-panel');
+  panel.hidden=!outcome;
+  if(!outcome)return;
+  panel.dataset.outcome=outcome.kind;
+  for(const [id,value] of [['result-title',outcome.title],['result-score',outcome.score],['result-detail',outcome.detail]]){
+    if($(id).textContent!==value)$(id).textContent=value;
+    $(id).hidden=!value;
+  }
+}
+function renderTurn(outcome=gameOutcome()){
   const active=match?.status==='active';
   const myTurn=active&&chess.turn()===mine();
   const label=$('board-turn');
-  label.textContent=moveInFlight?'Đang gửi nước đi…':active
+  label.textContent=outcome?outcome.title:moveInFlight?'Đang gửi nước đi…':active
     ? !navigator.onLine?'Mất mạng · Đang chờ kết nối':myTurn?'Đến lượt bạn · '+(mine()==='w'?'Trắng':'Đen'):'Đến lượt đối thủ'
     : match?'Ván đã kết thúc':localMode==='training'?'Luyện tập cùng Stockfish':localMode==='analysis'?'Phân tích thế cờ':'Tạo phòng hoặc nhập mã để đấu';
-  label.dataset.turn=myTurn&&!moveInFlight?'you':'other';
-  $('board-help').textContent=active
+  label.dataset.turn=outcome?.kind??(myTurn&&!moveInFlight?'you':'other');
+  $('board-help').textContent=outcome?outcome.detail:active
     ? 'Chấm vàng là ô đi được. Vòng đỏ là ô ăn quân. Ô viền đỏ cam là nơi quân vừa bị ăn.'
     : match?'Xem lại các nước đi ở mục Nước đi.':'Chọn quân khi đến lượt. Chấm vàng để đi, vòng đỏ để ăn quân.';
 }
