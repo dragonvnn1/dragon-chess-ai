@@ -44,9 +44,9 @@ Deno.serve(async req=>{
     }
     if(action==='room'){
       const {mode,minutes,recipient=null}=body;
-      if(!['classic','owner_ai','full_ai'].includes(mode) || ![1,3,5,10,15,30].includes(minutes) || (recipient!==null && (!uuid(recipient)||recipient===id))) throw Error('Thông tin phòng không hợp lệ.');
-      if(mode==='owner_ai' && role!=='owner') return send({error:'Chỉ Owner được mở chế độ này.'},403);
-      if(mode!=='classic' && body.confirm!==true) throw Error('Cần đồng ý chế độ AI trước khi tạo phòng.');
+      if(!['classic','friendly','owner_ai','full_ai'].includes(mode) || ![1,3,5,10,15,30].includes(minutes) || (recipient!==null && (!uuid(recipient)||recipient===id))) throw Error('Thông tin phòng không hợp lệ.');
+      if(['owner_ai','full_ai'].includes(mode) && role!=='owner') return send({error:'Chỉ Owner được mở chế độ này.'},403);
+      if(['owner_ai','full_ai'].includes(mode) && body.confirm!==true) throw Error('Cần đồng ý chế độ AI trước khi tạo phòng.');
       return send(value(await db.from('game_invites').insert({sender_id:id,recipient_id:recipient,mode,minutes,white_host:body.color!=='b'}).select().single()));
     }
     if(['room_info','join','decline'].includes(action)){

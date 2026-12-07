@@ -20,19 +20,20 @@
  </section>
  <aside class="sidebar">
   <section class="card controls"><h2 id="play-title">Chơi cờ</h2><div class="tabs"><button id="online-mode" class="chosen">Trực tuyến</button><button id="train-mode">Luyện tập</button><button id="analysis-mode">Phân tích</button></div>
-   <div id="room-controls"><div id="room-setup"><h3>Thời gian mỗi bên</h3><div id="minutes" class="choices"></div><h3>Thiết lập phòng</h3><div class="pair"><select id="color" aria-label="Màu quân"><option value="w">Quân trắng</option><option value="b">Quân đen</option></select><select id="mode" aria-label="Chế độ AI"><option value="classic">Classic</option><option value="full_ai">Full AI</option><option value="owner_ai" hidden>Owner AI</option></select></div>
+   <div id="room-controls"><div id="room-setup"><h3>Thời gian mỗi bên</h3><div id="minutes" class="choices"></div><h3>Thiết lập phòng</h3><div class="pair"><select id="color" aria-label="Màu quân"><option value="w">Quân trắng</option><option value="b">Quân đen</option></select><select id="mode" aria-label="Chế độ phòng"><option value="classic">Classic</option><option value="blitz">Cờ chớp · 3 phút</option><option value="friendly">Giao hữu</option></select></div>
    <label id="consent-row" hidden><input id="consent" type="checkbox"> Tôi đồng ý sử dụng AI trong phòng này</label>
    <button id="create-room" class="solid wide">Tạo phòng riêng</button><form id="join-form" class="pair"><input name="code" placeholder="Nhập mã phòng" aria-label="Mã phòng" required><button>Vào phòng</button></form>
    <p id="mode-explanation" class="mode-explanation"></p></div><div id="room-info" hidden></div><div id="invites"></div></div>
    <section id="result-panel" class="result-panel" aria-live="polite" hidden><div class="result-heading"><h3 id="result-title"></h3><strong id="result-score" aria-label="Tỷ số Trắng – Đen"></strong></div><p id="result-detail"></p></section>
    <div id="game-controls" hidden><p id="game-state"></p><div class="wrap" id="game-actions"></div></div>
-   <div id="engine-controls" hidden>
    <section id="training-ratings" class="training-ratings" hidden aria-label="Thiết lập Elo luyện tập">
      <label for="bot-elo">Elo mục tiêu của bot</label><input id="bot-elo" type="number" inputmode="numeric" min="1320" max="3190" step="1" value="1320">
      <label for="practice-elo">Elo luyện tập của bạn</label><input id="practice-elo" type="number" inputmode="numeric" min="100" max="3500" step="1" value="1200">
      <small>Bot hỗ trợ 1320–3190. Elo của bạn chỉ hiển thị trong luyện tập.</small>
    </section>
-   <div class="wrap"><button id="hint">Phân tích vị trí</button><button id="review" hidden>Rà soát sai lầm</button><button id="restart">Ván mới</button></div>
+   <div class="wrap local-actions"><button id="restart" hidden>Ván mới</button></div>
+   <div id="engine-controls" hidden>
+   <div class="wrap"><button id="hint">Phân tích vị trí</button><button id="review" hidden>Rà soát sai lầm</button></div>
    <div id="evaluation" hidden><div class="eval-track"><i id="evaluation-fill"></i></div><p id="evaluation-text"></p><ol id="lines"></ol></div></div>
   </section>
   <section class="card log"><div class="section-head"><h2>Nước đi</h2><button id="export" disabled>Tải PGN</button></div><div id="moves"><p>Chưa có nước đi.</p></div><div class="wrap board-tools"><button id="flip">Đảo bàn</button><button id="sound" aria-pressed="true">Âm thanh bật</button></div></section>
