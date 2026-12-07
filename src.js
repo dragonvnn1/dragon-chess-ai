@@ -20,6 +20,18 @@ let soundOn=localStorage.getItem('sound')!=='off', audio, lastNotice, engine, en
 const gameId=()=>match?.id;
 const userId=()=>session?.user.id;
 const mine=()=>match?.black_id===userId()?'b':'w';
+const practiceSettings={
+  'bot-elo':{min:1320,max:3190,initial:1320},
+  'practice-elo':{min:100,max:3500,initial:1200}
+};
+function practiceKey(id){return 'dragon-training-'+(userId()??'guest')+'-'+id;}
+function validPracticeElo(raw,id){
+  const {min,max,initial}=practiceSettings[id];
+  if(raw===null||raw==='')return initial;
+  const n=Number(raw);
+  return Number.isFinite(n)?Math.max(min,Math.min(max,Math.round(n))):initial;
+}
+function practiceElo(id){return validPracticeElo(localStorage.getItem(practiceKey(id)),id);}
 const resetRedirect=()=>location.origin+location.pathname+'?recover=1';
 const startRedirect=()=>location.origin+location.pathname;
 const safeAvatar=s=>typeof s==='string'&&/^https:\/\//i.test(s)?s:'';
@@ -151,6 +163,12 @@ function render(animate=false){
   const outcome=gameOutcome();
   renderResult(outcome);
   $('engine-controls').hidden=!modeActive();
+  $('training-ratings').hidden=localMode!=='training';
+  if(localMode==='training'){
+    for(const id of Object.keys(practiceSettings)){
+      if(document.activeElement!==$(id))$(id).value=String(practiceElo(id));
+    }
+  }
   $('hint').disabled=busy;
   $('restart').hidden=!!match;
   $('review').hidden=!(match?.status==='finished'||localMode==='analysis')||!chess.history().length;
@@ -161,7 +179,11 @@ function render(animate=false){
   const side=orientation, other=side==='w'?'b':'w';
   function label(c){
     const color=c==='w'?'Trắng':'Đen',id=c==='w'?match?.white_id:match?.black_id;
-    return [id?(names[id]?.display_name||(id===userId()?'Bạn':'Đối thủ')):localMode==='training'?(c==='w'?'Bạn':'Stockfish'):'Quân '+color.toLowerCase(),color+(id&&match.mode==='classic'?' · Elo '+(ratings[id]?.elo??1200):'')];
+    if(localMode==='training')return [
+      c==='w'?(profile?.display_name||'Bạn'):'Bot Stockfish',
+      color+(c==='w'?' · Elo luyện tập ':' · Elo mục tiêu ')+practiceElo(c==='w'?'practice-elo':'bot-elo')
+    ];
+    return [id?(names[id]?.display_name||(id===userId()?'Bạn':'Đối thủ')):'Quân '+color.toLowerCase(),color+(id&&match.mode==='classic'?' · Elo '+(ratings[id]?.elo??1200):'')];
   }
   for(const [who,c] of [['player',side],['opponent',other]]){
     const [name,detail]=label(c);$(who).textContent=name;$(who+'-detail').textContent=detail;
@@ -201,7 +223,7 @@ function renderTurn(outcome=gameOutcome()){
   const label=$('board-turn');
   label.textContent=outcome?outcome.title:moveInFlight?'Đang gửi nước đi…':active
     ? !navigator.onLine?'Mất mạng · Đang chờ kết nối':myTurn?'Đến lượt bạn · '+(mine()==='w'?'Trắng':'Đen'):'Đến lượt đối thủ'
-    : match?'Ván đã kết thúc':localMode==='training'?'Luyện tập cùng Stockfish':localMode==='analysis'?'Phân tích thế cờ':'Tạo phòng hoặc nhập mã để đấu';
+    : match?'Ván đã kết thúc':localMode==='training'?(chess.turn()==='w'?'Đến lượt bạn · Luyện tập':'Bot Stockfish đang suy nghĩ…'):localMode==='analysis'?'Phân tích thế cờ':'Tạo phòng hoặc nhập mã để đấu';
   label.dataset.turn=outcome?.kind??(myTurn&&!moveInFlight?'you':'other');
   $('board-help').textContent=outcome?outcome.detail:active
     ? 'Chấm vàng là ô đi được. Vòng đỏ là ô ăn quân. Ô viền đỏ cam là nơi quân vừa bị ăn.'
@@ -274,7 +296,7 @@ async function playMove(from,to,promotion){
   const move=moveUci(chess,uci);clearEngine();render(true);tone(move,chess.isGameOver());
   if(localMode==='training'&&!chess.isGameOver()){
     const board=chess, request=++engineRequest;
-    const entry=await analyze(board.fen(),{depth:9,lines:1,skill:Number($('skill').value)});
+    const entry=await analyze(board.fen(),{lines:1,elo:practiceElo('bot-elo'),moveTime:800});
     if(board!==chess||request!==engineRequest||!entry.best)return;
     const reply=moveUci(chess,entry.best);render(true);tone(reply,chess.isGameOver());
   }
@@ -291,7 +313,7 @@ bind('board',e=>{
     }else return playMove(from,square);
   }else{selected=chess.get(square)?.color===chess.turn()&&square!==selected?square:null;showBoard();}
 });
-function analyze(fen,{depth=12,lines=3,skill=20}={}){
+function analyze(fen,{depth=12,lines=3,skill=20,elo,moveTime}={}){
   if(engine)engine.cancel();
   const worker=new Worker(new URL('engine/stockfish.js',document.baseURI));
   return new Promise((resolve,reject)=>{
@@ -308,8 +330,12 @@ function analyze(fen,{depth=12,lines=3,skill=20}={}){
       if(s==='uciok'){
         worker.postMessage('setoption name MultiPV value '+lines);
         worker.postMessage('setoption name Skill Level value '+skill);
+        if(elo!==undefined){
+          worker.postMessage('setoption name UCI_LimitStrength value true');
+          worker.postMessage('setoption name UCI_Elo value '+elo);
+        }
         worker.postMessage('position fen '+fen);
-        worker.postMessage('go depth '+depth);
+        worker.postMessage(moveTime?'go movetime '+moveTime:'go depth '+depth);
       }
       const row=s.match(/multipv (\d+) score (cp|mate) (-?\d+).*?\spv\s(.+)/);
       if(row)found.set(Number(row[1]),{type:row[2],score:Number(row[3]),pv:row[4].split(' ')});
@@ -399,6 +425,15 @@ bind('review',async()=>{
   $('evaluation-text').textContent=mistakes.length?'Sai lầm trong '+history.length+' lượt gần nhất':'Chưa thấy sai lầm lớn trong '+history.length+' lượt gần nhất';
   $('lines').innerHTML=mistakes.map(m=>'<li>'+esc(m)+'</li>').join('');
 });
+for(const id of Object.keys(practiceSettings)){
+  bind(id,e=>{
+    const input=e.target;
+    const value=validPracticeElo(input.value,id);
+    localStorage.setItem(practiceKey(id),String(value));
+    input.value=String(value);
+    render();
+  },'change');
+}
 bind('restart',()=>selectMode(localMode));
 bind('flip',()=>{orientation=orientation==='w'?'b':'w';render();});
 bind('sound',()=>{soundOn=!soundOn;localStorage.setItem('sound',soundOn?'on':'off');render();});

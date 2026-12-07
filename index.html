@@ -26,7 +26,12 @@
    <p id="mode-explanation" class="mode-explanation"></p></div><div id="room-info" hidden></div><div id="invites"></div></div>
    <section id="result-panel" class="result-panel" aria-live="polite" hidden><div class="result-heading"><h3 id="result-title"></h3><strong id="result-score" aria-label="Tỷ số Trắng – Đen"></strong></div><p id="result-detail"></p></section>
    <div id="game-controls" hidden><p id="game-state"></p><div class="wrap" id="game-actions"></div></div>
-   <div id="engine-controls" hidden><label>Độ mạnh Stockfish <input id="skill" type="range" min="0" max="20" value="7"></label>
+   <div id="engine-controls" hidden>
+   <section id="training-ratings" class="training-ratings" hidden aria-label="Thiết lập Elo luyện tập">
+     <label for="bot-elo">Elo mục tiêu của bot</label><input id="bot-elo" type="number" inputmode="numeric" min="1320" max="3190" step="1" value="1320">
+     <label for="practice-elo">Elo luyện tập của bạn</label><input id="practice-elo" type="number" inputmode="numeric" min="100" max="3500" step="1" value="1200">
+     <small>Bot hỗ trợ 1320–3190. Elo của bạn chỉ hiển thị trong luyện tập.</small>
+   </section>
    <div class="wrap"><button id="hint">Phân tích vị trí</button><button id="review" hidden>Rà soát sai lầm</button><button id="restart">Ván mới</button></div>
    <div id="evaluation" hidden><div class="eval-track"><i id="evaluation-fill"></i></div><p id="evaluation-text"></p><ol id="lines"></ol></div></div>
   </section>
