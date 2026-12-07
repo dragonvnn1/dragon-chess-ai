@@ -15,7 +15,10 @@
  <section id="board-area" class="board-area" aria-label="Bàn cờ">
   <div class="player"><span class="piece-mark">♞</span><div><b id="opponent">Quân đen</b><small id="opponent-detail">Đen</small><div id="opponent-captures" class="capture-tray" hidden></div></div><time id="opponent-clock">10:00</time></div>
   <div class="board-guide"><strong id="board-turn" role="status"></strong><small id="board-help"></small><div id="coach-controls" hidden><div class="wrap"><button id="coach" class="solid" aria-pressed="false">AI chỉ nước</button></div><p id="coach-step" aria-live="polite" hidden></p></div></div>
-  <div class="board-frame"><div id="board" class="board"></div><svg id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg></div>
+  <div id="replay-toolbar" class="replay-toolbar" hidden aria-label="Xem lại ván cờ">
+    <p id="replay-position" aria-live="polite"></p><div class="wrap"><button data-replay="start">Đầu ván</button><button data-replay="prev">Lùi</button><button data-replay="next">Tiến</button><button data-replay="end">Cuối ván</button><button data-replay="close">Đóng xem lại</button></div>
+  </div>
+  <div class="board-frame"><div id="board" class="board"></div><svg id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg><div id="result-fx" aria-hidden="true"></div></div>
   <div class="player"><span class="piece-mark">♘</span><div><b id="player">Quân trắng</b><small id="player-detail">Trắng</small><div id="player-captures" class="capture-tray" hidden></div></div><time id="player-clock">10:00</time></div>
  </section>
  <aside class="sidebar">
@@ -24,7 +27,7 @@
    <label id="consent-row" hidden><input id="consent" type="checkbox"> Tôi đồng ý sử dụng AI trong phòng này</label>
    <button id="create-room" class="solid wide">Tạo phòng riêng</button><form id="join-form" class="pair"><input name="code" placeholder="Nhập mã phòng" aria-label="Mã phòng" required><button>Vào phòng</button></form>
    <p id="mode-explanation" class="mode-explanation"></p></div><div id="room-info" hidden></div><div id="invites"></div></div>
-   <section id="result-panel" class="result-panel" aria-live="polite" hidden><div class="result-heading"><h3 id="result-title"></h3><strong id="result-score" aria-label="Tỷ số Trắng – Đen"></strong></div><p id="result-detail"></p></section>
+   <section id="result-panel" class="result-panel" aria-live="polite" hidden><div class="result-heading"><h3 id="result-title"></h3><strong id="result-score" aria-label="Tỷ số Trắng – Đen"></strong></div><p id="result-detail"></p><button id="replay-open" hidden>Xem lại ván</button></section>
    <div id="game-controls" hidden><p id="game-state"></p><div class="wrap" id="game-actions"></div></div>
    <section id="training-ratings" class="training-ratings" hidden aria-label="Thiết lập Elo luyện tập">
      <label for="bot-elo">Elo mục tiêu của bot</label><input id="bot-elo" type="number" inputmode="numeric" min="1320" max="3190" step="1" value="1320">
