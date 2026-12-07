@@ -83,12 +83,17 @@ function canMove(){
 }
 function showBoard(animate=false){
   const last=chess.history({verbose:true}).at(-1);
-  const targets=selected?chess.moves({square:selected,verbose:true}).map(m=>m.to):[];
+  const targets=new Map((selected?chess.moves({square:selected,verbose:true}):[]).map(move=>[move.to,move]));
+  const capturedSquare=last?.captured
+    ? last.isEnPassant()?last.to[0]+last.from[1]:last.to
+    : null;
   const focus=document.activeElement?.dataset.square;
   const markup=Array.from({length:64},(_,i)=>{
     const r=i>>3,c=i%8,sq=squareAt(r,c),p=chess.get(sq);
-    const cls=['square',(r+c)%2?'dark':'',selected===sq?'selected':'',targets.includes(sq)?'legal':'',last&&[last.from,last.to].includes(sq)?'last':''].join(' ');
-    return '<button class="'+cls+'" data-square="'+sq+'" aria-label="'+sq+(p?' '+(p.color==='w'?'trắng':'đen')+' '+figures[p.type]:'')+'">'+(p?'<span class="piece '+(p.color==='w'?'white':'')+'">'+figures[p.type]+'</span>':'')+(c===0?'<span class="coord">'+sq[1]+'</span>':'')+(r===7?'<span class="coord file">'+sq[0]+'</span>':'')+'</button>';
+    const choice=targets.get(sq);
+    const cls=['square',(r+c)%2?'dark':'',selected===sq?'selected':'',choice?'legal':'',choice?.captured?'capture-target':'',last&&[last.from,last.to].includes(sq)?'last':'',capturedSquare===sq?'last-capture':''].join(' ');
+    const captureLabel=choice?.captured?' · Có thể ăn quân':capturedSquare===sq?' · Quân vừa bị ăn':'';
+    return '<button class="'+cls+'" data-square="'+sq+'" aria-label="'+sq+(p?' '+(p.color==='w'?'trắng':'đen')+' '+figures[p.type]:'')+captureLabel+'">'+(p?'<span class="piece '+(p.color==='w'?'white':'')+'">'+figures[p.type]+'</span>':'')+(c===0?'<span class="coord">'+sq[1]+'</span>':'')+(r===7?'<span class="coord file">'+sq[0]+'</span>':'')+'</button>';
   }).join('');
   if(markup===boardMarkup)return;
   boardMarkup=markup;
@@ -111,6 +116,15 @@ function renderArrow(){
   const angle=Math.atan2(y2-y,x2-x);
   const markup='<path d="M'+x+' '+y+' L'+(x2-.3*Math.cos(angle))+' '+(y2-.3*Math.sin(angle))+' M'+(x2+.04*Math.cos(angle))+' '+(y2+.04*Math.sin(angle))+' l'+(.46*Math.cos(angle+2.55))+' '+(.46*Math.sin(angle+2.55))+' M'+x2+' '+y2+' l'+(.46*Math.cos(angle-2.55))+' '+(.46*Math.sin(angle-2.55))+'" fill="none" stroke="#ffd04f" stroke-width=".18" stroke-linecap="round" opacity=".9"/>';
   $('arrows').innerHTML=markup;
+}
+function showCaptures(){
+  const used=chess.history({verbose:true});
+  for(const [id,color] of [['player-captures',orientation],['opponent-captures',orientation==='w'?'b':'w']]){
+    const captures=used.filter(move=>move.color===color&&move.captured).map(move=>move.captured);
+    const row=$(id);
+    row.hidden=!captures.length;
+    row.innerHTML=captures.length?'<span>Đã ăn '+captures.length+' quân</span><span aria-hidden="true" class="capture-pieces '+(color==='b'?'light-pieces':'')+'">'+captures.map(piece=>figures[piece]).join(' ')+'</span>':'';
+  }
 }
 function showMoves(){
   const moves=chess.history();
@@ -156,7 +170,7 @@ function render(animate=false){
   $('consent-row').hidden=$('mode').value==='classic';
   $('minutes').innerHTML=[1,3,5,10,15,30].map(n=>'<button data-minutes="'+n+'" class="'+(minutes===n?'chosen':'')+'">'+n+'′</button>').join('');
   $('sound').textContent=soundOn?'Âm thanh bật':'Âm thanh tắt';$('sound').setAttribute('aria-pressed',soundOn);
-  showBoard(animate);renderArrow();showMoves();renderTurn();renderCoach();clocks();
+  showBoard(animate);renderArrow();showMoves();showCaptures();renderTurn();renderCoach();clocks();
 }
 function renderTurn(){
   const active=match?.status==='active';
@@ -167,8 +181,8 @@ function renderTurn(){
     : match?'Ván đã kết thúc':localMode==='training'?'Luyện tập cùng Stockfish':localMode==='analysis'?'Phân tích thế cờ':'Tạo phòng hoặc nhập mã để đấu';
   label.dataset.turn=myTurn&&!moveInFlight?'you':'other';
   $('board-help').textContent=active
-    ? 'Chọn quân của bạn, rồi bấm ô có chấm vàng. Hai ô viền vàng đánh dấu nước vừa đi.'
-    : match?'Xem lại các nước đi ở mục Nước đi.':'Chọn quân, rồi bấm ô có chấm vàng khi đến lượt.';
+    ? 'Chấm vàng là ô đi được. Vòng đỏ là ô ăn quân. Ô viền đỏ cam là nơi quân vừa bị ăn.'
+    : match?'Xem lại các nước đi ở mục Nước đi.':'Chọn quân khi đến lượt. Chấm vàng để đi, vòng đỏ để ăn quân.';
 }
 function left(c){
   if(!match)return minutes*60000;
