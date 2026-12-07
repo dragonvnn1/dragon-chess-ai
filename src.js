@@ -12,6 +12,7 @@ const files='abcdefgh';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let chess=new Chess(), session, role='player', profile, minutes=10, localMode='online', orientation='w';
 let selected=null, match=null, page='play', pendingRoom=null, channel, refreshId=0, busy=false, clockBusy=false;
+let gameLoad, moveInFlight, boardMarkup='', realtimeReady=false;
 let names={}, ratings={}, roomCode=new URLSearchParams(location.search).get('room');
 let soundOn=localStorage.getItem('sound')!=='off', audio, lastNotice, engine, engineRequest=0, arrow='';
 const gameId=()=>match?.id;
@@ -43,12 +44,12 @@ function error(err){
     note('Email hoặc mật khẩu chưa đúng.');
     return;
   }
-  note(err?.message || String(err));
+  note(err?.name==='TimeoutError'?'Máy chủ phản hồi chậm. Bàn cờ đang đồng bộ lại.':err?.message || String(err));
 }
 function result(res){if(res.error)throw res.error;return res.data;}
 async function api(action,data={}){
   if(!session) throw Error('Hãy đăng nhập để tiếp tục.');
-  const response=await fetch(url+'/functions/v1/dragon-match',{method:'POST',headers:{apikey:key,authorization:'Bearer '+session.access_token,'content-type':'application/json'},body:JSON.stringify({action,...data})});
+  const response=await fetch(url+'/functions/v1/dragon-match',{method:'POST',headers:{apikey:key,authorization:'Bearer '+session.access_token,'content-type':'application/json'},body:JSON.stringify({action,...data}),signal:AbortSignal.timeout(15000)});
   const payload=await response.json();
   if(!response.ok) throw Error(payload.error||payload.message||'Mất kết nối với máy chủ.');
   return payload;
@@ -83,17 +84,21 @@ function showBoard(animate=false){
   const last=chess.history({verbose:true}).at(-1);
   const targets=selected?chess.moves({square:selected,verbose:true}).map(m=>m.to):[];
   const focus=document.activeElement?.dataset.square;
-  $('board').innerHTML=Array.from({length:64},(_,i)=>{
+  const markup=Array.from({length:64},(_,i)=>{
     const r=i>>3,c=i%8,sq=squareAt(r,c),p=chess.get(sq);
     const cls=['square',(r+c)%2?'dark':'',selected===sq?'selected':'',targets.includes(sq)?'legal':'',last&&[last.from,last.to].includes(sq)?'last':''].join(' ');
     return '<button class="'+cls+'" data-square="'+sq+'" aria-label="'+sq+(p?' '+(p.color==='w'?'trắng':'đen')+' '+figures[p.type]:'')+'">'+(p?'<span class="piece '+(p.color==='w'?'white':'')+'">'+figures[p.type]+'</span>':'')+(c===0?'<span class="coord">'+sq[1]+'</span>':'')+(r===7?'<span class="coord file">'+sq[0]+'</span>':'')+'</button>';
   }).join('');
+  if(markup===boardMarkup)return;
+  boardMarkup=markup;
+  $('board').innerHTML=markup;
   if(focus)$('board').querySelector('[data-square="'+focus+'"]')?.focus({preventScroll:true});
   if(last&&animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     const coords=s=>[...$('board').children].findIndex(b=>b.dataset.square===s);
     const from=coords(last.from),to=coords(last.to);
-    const x=(from%8-to%8)*100,y=((from>>3)-(to>>3))*100;
-    $('board').children[to].querySelector('.piece')?.animate([{transform:'translate('+x+'%,'+y+'%)'},{transform:'translate(0,0)'}],{duration:145,easing:'ease-out'});
+    const size=$('board').children[to].getBoundingClientRect().width;
+    const x=(from%8-to%8)*size,y=((from>>3)-(to>>3))*size;
+    $('board').children[to].querySelector('.piece')?.animate([{transform:'translate('+x+'px,'+y+'px)'},{transform:'translate(0,0)'}],{duration:145,easing:'ease-out'});
   }
   renderArrow();
 }
@@ -140,12 +145,24 @@ function render(animate=false){
   $('consent-row').hidden=$('mode').value==='classic';
   $('minutes').innerHTML=[1,3,5,10,15,30].map(n=>'<button data-minutes="'+n+'" class="'+(minutes===n?'chosen':'')+'">'+n+'′</button>').join('');
   $('sound').textContent=soundOn?'Âm thanh bật':'Âm thanh tắt';$('sound').setAttribute('aria-pressed',soundOn);
-  showBoard(animate);showMoves();clocks();
+  showBoard(animate);renderArrow();showMoves();renderTurn();clocks();
+}
+function renderTurn(){
+  const active=match?.status==='active';
+  const myTurn=active&&chess.turn()===mine();
+  const label=$('board-turn');
+  label.textContent=moveInFlight?'Đang gửi nước đi…':active
+    ? !navigator.onLine?'Mất mạng · Đang chờ kết nối':myTurn?'Đến lượt bạn · '+(mine()==='w'?'Trắng':'Đen'):'Đến lượt đối thủ'
+    : match?'Ván đã kết thúc':localMode==='training'?'Luyện tập cùng Stockfish':localMode==='analysis'?'Phân tích thế cờ':'Tạo phòng hoặc nhập mã để đấu';
+  label.dataset.turn=myTurn&&!moveInFlight?'you':'other';
+  $('board-help').textContent=active
+    ? 'Chọn quân của bạn, rồi bấm ô có chấm vàng. Hai ô viền vàng đánh dấu nước vừa đi.'
+    : match?'Xem lại các nước đi ở mục Nước đi.':'Chọn quân, rồi bấm ô có chấm vàng khi đến lượt.';
 }
 function left(c){
   if(!match)return minutes*60000;
   const stored=c==='w'?match.white_ms:match.black_ms;
-  return match.status==='active'&&chess.turn()===c?Math.max(0,stored-Math.max(0,Date.now()-Date.parse(match.turn_at))):stored;
+  return match.status==='active'&&(moveInFlight?.turn??chess.turn())===c?Math.max(0,stored-Math.max(0,Date.now()-Date.parse(match.turn_at))):stored;
 }
 function clocks(){
   for(const [id,c] of [['player-clock',orientation],['opponent-clock',orientation==='w'?'b':'w']]){
@@ -153,7 +170,7 @@ function clocks(){
     $(id).textContent=Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0');
     $(id).classList.toggle('active',!!match&&match.status==='active'&&chess.turn()===c);
   }
-  if(match?.status==='active'&&left(chess.turn())===0&&!clockBusy&&navigator.onLine){
+  if(match?.status==='active'&&!moveInFlight&&left(chess.turn())===0&&!clockBusy&&navigator.onLine){
     clockBusy=true;gameCommand('timeout').catch(()=>{}).finally(()=>setTimeout(()=>clockBusy=false,2000));
   }
 }
@@ -161,20 +178,49 @@ function clearEngine(){
   engineRequest++;arrow='';$('evaluation').hidden=true;
 }
 function selectMode(mode){
-  localMode=mode;match=null;chess=new Chess();selected=null;orientation='w';clearEngine();refreshId++;render();
+  localMode=mode;match=null;moveInFlight=null;busy=false;chess=new Chess();selected=null;orientation='w';clearEngine();refreshId++;render();
 }
 async function gameCommand(action,extra={}){
-  if(!match)return;
+  if(!match||busy)return;
   const id=match.id;
-  try {await api(action,{game:id,revision:match.revision,...extra});}
-  finally{if(gameId()===id)await loadGame(id);}
+  try {
+    const game=await api(action,{game:id,revision:match.revision,...extra});
+    if(gameId()===id && game.revision>match.revision && game.fen===match.fen){
+      applySnapshot({...match,...game},chess);
+    }
+  } finally{
+    if(gameId()===id)void loadGame(id).catch(()=>{});
+  }
 }
 async function playMove(from,to,promotion){
   const uci=from+to+(promotion||'');
   selected=null;
   if(match){
-    busy=true;render();
-    try{await gameCommand('move',{uci});}finally{busy=false;render();}
+    const base=match;
+    const turn=chess.turn();
+    const move=moveUci(chess,uci);
+    const pending={turn,fen:chess.fen()};
+    moveInFlight=pending;busy=true;clearEngine();render(true);
+    try{
+      const game=await api('move',{game:base.id,revision:base.revision,uci});
+      if(gameId()!==base.id||moveInFlight!==pending)return;
+      moveInFlight=null;busy=false;
+      if(game.fen===pending.fen && game.revision===base.revision+1){
+        applySnapshot({...base,...game},chess);
+        if(game.status==='active')tone(move,false);
+      } else {
+        chess.undo();
+        render();
+        await loadGame(base.id);
+      }
+    }catch(err){
+      if(gameId()===base.id&&moveInFlight===pending){
+        moveInFlight=null;busy=false;
+        chess.undo();render();
+        void loadGame(base.id).catch(()=>{});
+        throw err;
+      }
+    }
     return;
   }
   const move=moveUci(chess,uci);clearEngine();render(true);tone(move,chess.isGameOver());
@@ -279,29 +325,52 @@ async function directory(){
   for(const r of result(rank))ratings[r.user_id]=r;
   profile=names[userId()]??profile;
 }
-async function loadGame(id){
-  if(!userId())return;
-  const request=++refreshId;
-  const [g,m]=await Promise.all([db.from('games').select('*').eq('id',id).single(),db.from('game_moves').select('uci,ply').eq('game_id',id).order('ply')]);
-  const game=result(g),moves=result(m);
-  if(game.mode==='owner_ai'){
-    const lookup=result(await db.from('game_invites').select('sender_id').eq('game_id',id).maybeSingle());
-    game.aiHost=lookup?.sender_id;
-  }
-  if(request!==refreshId || (game.fen&&moves.length&&game.fen!==moves.reduce((b,row)=>{moveUci(b,row.uci);return b;},new Chess()).fen())) return;
-  if(match?.id===id&&match.revision===game.revision)return;
-  const previous=match?.id===id?match:null;
-  const changed=previous&&moves.length!==chess.history().length;
+function applySnapshot(game,board){
+  const previous=gameId()===game.id?match:null;
+  const changed=!!previous&&board.fen()!==chess.fen();
   if(!previous)orientation=game.black_id===userId()?'b':'w';
   if(!previous||changed)selected=null;
-  const board=new Chess();
-  for(const row of moves)moveUci(board,row.uci);
   if(!previous||changed||previous.status!==game.status)clearEngine();
   chess=board;match=game;localMode='online';
-  localStorage.setItem('dragon-game-'+userId(),id);
-  if(!previous||previous.status!==game.status)void directory().then(()=>render()).catch(()=>{});
+  localStorage.setItem('dragon-game-'+userId(),game.id);
+  if(!previous){
+    void directory().then(()=>{if(gameId()===game.id)render();}).catch(()=>{});
+    showPage('play',false);
+  }
   if(changed||previous?.status==='active'&&game.status==='finished')tone(chess.history({verbose:true}).at(-1),game.status==='finished');
-  showPage('play',false);render(Boolean(changed));
+  render(changed);
+}
+async function loadGame(id){
+  const uid=userId(),epoch=refreshId;
+  if(!uid)return;
+  if(gameLoad?.id===id && gameLoad.epoch===epoch){
+    gameLoad.again=true;
+    return gameLoad.promise;
+  }
+  const load={id,epoch,again:false};
+  gameLoad=load;
+  load.promise=(async()=>{
+    do {
+      load.again=false;
+      const game=result(await db.from('games')
+        .select('*,game_moves(uci,ply),game_invites(sender_id)')
+        .eq('id',id).single());
+      if(gameLoad!==load||epoch!==refreshId||uid!==userId())return;
+      if(game.id===gameId()&&game.revision<=match.revision)continue;
+      if(game.mode==='owner_ai')game.aiHost=game.game_invites?.[0]?.sender_id;
+      const board=new Chess();
+      for(const row of game.game_moves.sort((a,b)=>a.ply-b.ply))moveUci(board,row.uci);
+      if(game.fen&&game.fen!==board.fen())throw Error('Chưa đồng bộ được bàn cờ. Hệ thống sẽ thử lại.');
+      if(moveInFlight){
+        // A draw offer can advance the revision before the pending move commits.
+        if(game.status==='active'&&game.fen===match.fen)continue;
+        moveInFlight=null;busy=false;
+      }
+      applySnapshot(game,board);
+    } while(load.again);
+  })();
+  try{return await load.promise;}
+  finally{if(gameLoad===load)gameLoad=null;}
 }
 async function sync(){
   if(!session)return;
@@ -311,17 +380,23 @@ async function sync(){
   const incoming=data.filter(i=>i.recipient_id===uid&&i.status==='pending'&&Date.now()-Date.parse(i.created_at)<86400000);
   $('invites').innerHTML=incoming.map(i=>'<div class="list-row"><span>'+esc(names[i.sender_id]?.display_name??'Lời mời')+' · '+modes[i.mode]+' · '+i.minutes+'′</span><div class="wrap"><button data-invite="'+i.id+'">Chấp nhận</button><button data-decline="'+i.id+'">Từ chối</button></div></div>').join('');
   const opened=data.find(i=>i.id===pendingRoom?.id&&i.game_id);
-  if(opened){pendingRoom=null;$('room-info').hidden=true;await loadGame(opened.game_id);return;}
+  if(opened){
+    await loadGame(opened.game_id);
+    if(match?.id===opened.game_id && pendingRoom?.id===opened.id){
+      pendingRoom=null;$('room-info').hidden=true;localStorage.removeItem('dragon-room-'+uid);
+    }
+    return;
+  }
   if(match)await loadGame(match.id);
 }
 function realtime(){
+  realtimeReady=false;
   if(channel)void db.removeChannel(channel);
   if(!session)return;
   channel=db.channel('dragon-'+userId())
     .on('postgres_changes',{event:'*',schema:'public',table:'games'},e=>{if(match?.id===e.new?.id)void loadGame(match.id).catch(()=>{});})
-    .on('postgres_changes',{event:'*',schema:'public',table:'game_moves'},e=>{if(match?.id===e.new?.game_id)void loadGame(match.id).catch(()=>{});})
     .on('postgres_changes',{event:'*',schema:'public',table:'game_invites'},()=>void sync().catch(()=>{}))
-    .subscribe(s=>{if(s==='SUBSCRIBED')void sync().catch(()=>{});});
+    .subscribe(s=>{realtimeReady=s==='SUBSCRIBED';if(realtimeReady)void sync().catch(()=>{});});
 }
 async function startRoom(recipient=null,offer=null){
   if(!session){authDialog('login');return;}
@@ -344,8 +419,9 @@ async function joinRoom(code){
   const confirm=room.mode==='classic'||window.confirm('Bạn đồng ý dùng '+modes[room.mode]+' trong ván '+room.minutes+' phút?');
   if(!confirm)return;
   const game=await api('join',{code,confirm});
-  roomCode=null;history.replaceState(null,'',location.pathname);
+  localStorage.setItem('dragon-game-'+userId(),game.id);
   await loadGame(game.id);
+  roomCode=null;history.replaceState(null,'',location.pathname);
 }
 bind('create-room',()=>startRoom());
 bind('join-form',e=>{e.preventDefault();const code=new FormData(e.target).get('code').trim();return joinRoom(code);},'submit');
@@ -358,7 +434,7 @@ bind('analysis-mode',()=>selectMode('analysis'));
 bind('game-actions',async e=>{
   const action=e.target.dataset.game;
   if(!action)return;
-  if(action==='leave'){selectMode('online');return;}
+  if(action==='leave'){localStorage.removeItem('dragon-game-'+userId());selectMode('online');return;}
   if(action==='rematch')return startRoom(match.white_id===userId()?match.black_id:match.white_id,{mode:match.mode,minutes:match.minutes,color:mine()==='w'?'b':'w'});
   if(action==='resign'&&!window.confirm('Đầu hàng và kết thúc ván?'))return;
   await gameCommand(action);
@@ -474,7 +550,7 @@ bind('theme',()=>{
   document.documentElement.dataset.theme=t;localStorage.setItem('theme',t);
 });
 function network(){
-  $('network').textContent=navigator.onLine?'Có kết nối':'Mất kết nối';
+  $('network').textContent=navigator.onLine?'Có kết nối':'Mất kết nối';renderTurn();
 }
 window.addEventListener('online',()=>{network();if(session)void sync().catch(error);});
 window.addEventListener('offline',network);
@@ -506,7 +582,7 @@ db.auth.onAuthStateChange((event,current)=>{
       }
       if(saved){
         const game=result(await db.from('games').select('id,status').eq('id',saved).maybeSingle());
-        if(game?.status==='active')await loadGame(game.id);
+        if(game)await loadGame(game.id);
       }
     }catch(err){error(err);}
   },0);
@@ -514,5 +590,10 @@ db.auth.onAuthStateChange((event,current)=>{
 network();render();void showAnnouncement().catch(()=>{});
 if(roomCode)$('join-form').elements.code.value=roomCode;
 setInterval(clocks,250);
+setInterval(()=>{
+  if(!session||!navigator.onLine)return;
+  if(pendingRoom)void sync().catch(()=>{});
+  else if(match?.status==='active'&&!realtimeReady)void loadGame(match.id).catch(()=>{});
+},2500);
 setInterval(()=>{if(session&&navigator.onLine)void sync().catch(()=>{});},12000);
 setInterval(()=>{if(session&&navigator.onLine&&!document.hidden)void api('me').catch(()=>{});},90000);
