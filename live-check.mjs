@@ -62,10 +62,9 @@ try{
  let rank=await owner.client.from('ratings').select('elo,games_played').eq('user_id',owner.id).single();
  assert.ifError(rank.error);assert.equal(rank.data.games_played,1);assert.equal(rank.data.elo,1188);
  const ai=await ok(owner,'room',{mode:'owner_ai',minutes:3,color:'b',confirm:true});
- assert.notEqual((await guest.api('join',{code:ai.id,confirm:false})).status,200);
- const aiGame=await ok(guest,'join',{code:ai.id,confirm:true});
+ const aiGame=await ok(guest,'join',{code:ai.id,confirm:false});
  const consent=await guest.client.from('ai_consents').select('user_id').eq('game_id',aiGame.id);
- assert.ifError(consent.error);assert.equal(consent.data.length,2);
+ assert.ifError(consent.error);assert.deepEqual(consent.data.map(row=>row.user_id),[owner.id]);
  const res=await ok(guest,'resign',{game:aiGame.id,revision:0});
  assert.equal(res.result,'0-1');
  rank=await owner.client.from('ratings').select('elo,games_played').eq('user_id',owner.id).single();

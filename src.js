@@ -118,7 +118,9 @@ function showMoves(){
   $('moves').innerHTML=moves.length?moves.filter((_,i)=>i%2===0).map((m,i)=>'<div class="move-row"><span>'+(i+1)+'.</span><b>'+esc(m)+'</b><b>'+esc(moves[2*i+1]||'')+'</b></div>').join(''):'<p>Chưa có nước đi.</p>';
   $('moves').scrollTop=$('moves').scrollHeight;
 }
-function modeActive(){return !match?localMode!=='online':match.status==='finished'||match.mode==='full_ai'||(match.mode==='owner_ai'&&role==='owner'&&match.aiHost===userId());}
+function ownsAssist(game){return role==='owner'&&game.aiHost===userId();}
+function gameModeLabel(mode){return mode==='owner_ai'?'Phòng riêng':modes[mode];}
+function modeActive(){return !match?localMode!=='online':match.mode==='owner_ai'?ownsAssist(match):match.status==='finished'||match.mode==='full_ai';}
 function render(animate=false){
   const waiting=localMode==='online'&&!match&&!!pendingRoom;
   $('waiting').hidden=!waiting;
@@ -126,7 +128,7 @@ function render(animate=false){
   $('room-setup').hidden=waiting&&!editingRoom;
   $('play-title').textContent=match?'Trận đấu':waiting?'Phòng riêng':'Chơi cờ';
   const choice=$('mode').value;
-  $('mode-explanation').textContent=choice==='owner_ai'?'Chủ phòng được AI chỉ nước sau khi đối thủ đồng ý.':choice==='full_ai'?'Cả hai có thể bật AI chỉ nước sau khi đồng ý.':'Classic tính Elo và dùng hướng dẫn ô đi hợp lệ.';
+  $('mode-explanation').textContent=choice==='owner_ai'?'Chủ phòng có nút AI chỉ nước. Khách vào thẳng và tự đánh. Ván không tính Elo.':choice==='full_ai'?'Cả hai có thể bật AI chỉ nước sau khi đồng ý.':'Classic tính Elo và dùng hướng dẫn ô đi hợp lệ.';
 
   $('room-controls').hidden=localMode!=='online'||!!match;
   $('game-controls').hidden=!match;
@@ -147,7 +149,7 @@ function render(animate=false){
     const [name,detail]=label(c);$(who).textContent=name;$(who+'-detail').textContent=detail;
   }
   if(match){
-    $('game-state').textContent=match.status==='finished'?[match.result,reasons[match.reason]??match.reason].filter(Boolean).join(' · '):modes[match.mode]+' · '+(chess.turn()===mine()?'Đến lượt bạn':'Đến lượt đối thủ')+(chess.inCheck()?' · Chiếu!':'');
+    $('game-state').textContent=match.status==='finished'?[match.result,reasons[match.reason]??match.reason].filter(Boolean).join(' · '):(match.mode==='owner_ai'&&ownsAssist(match)?modes.owner_ai:gameModeLabel(match.mode))+' · '+(chess.turn()===mine()?'Đến lượt bạn':'Đến lượt đối thủ')+(chess.inCheck()?' · Chiếu!':'');
     if(match.status==='finished')$('game-actions').innerHTML='<button data-game="rematch">Đấu lại</button><button data-game="leave">Về sảnh</button>';
     else $('game-actions').innerHTML=(match.draw_by===userId()?'<span>Đã xin hòa</span>':match.draw_by?'<button data-game="accept_draw">Đồng ý hòa</button>':'<button data-game="offer">Xin hòa</button>')+'<button data-game="resign">Đầu hàng</button><button data-game="leave">Về sảnh</button>';
   }
@@ -287,7 +289,7 @@ function sanLine(fen,pv){
 const gameFen=()=>chess.fen();
 function coachAllowed(){
   if(!match)return localMode==='training'||localMode==='analysis';
-  return match.status==='active'&&(match.mode==='full_ai'||(match.mode==='owner_ai'&&role==='owner'&&match.aiHost===userId()));
+  return match.status==='active'&&(match.mode==='full_ai'||(match.mode==='owner_ai'&&ownsAssist(match)));
 }
 function renderCoach(){
   const allowed=coachAllowed(),step=$('coach-step');
@@ -430,7 +432,7 @@ async function sync(){
   const data=result(await db.from('game_invites').select('*').order('created_at',{ascending:false}).limit(30));
   if(uid!==userId())return;
   const incoming=data.filter(i=>i.recipient_id===uid&&i.status==='pending'&&Date.now()-Date.parse(i.created_at)<86400000);
-  $('invites').innerHTML=incoming.map(i=>'<div class="list-row"><span>'+esc(names[i.sender_id]?.display_name??'Lời mời')+' · '+modes[i.mode]+' · '+i.minutes+'′</span><div class="wrap"><button data-invite="'+i.id+'">Chấp nhận</button><button data-decline="'+i.id+'">Từ chối</button></div></div>').join('');
+  $('invites').innerHTML=incoming.map(i=>'<div class="list-row"><span>'+esc(names[i.sender_id]?.display_name??'Lời mời')+' · '+gameModeLabel(i.mode)+' · '+i.minutes+'′</span><div class="wrap"><button data-invite="'+i.id+'">Chấp nhận</button><button data-decline="'+i.id+'">Từ chối</button></div></div>').join('');
   const opened=data.find(i=>i.id===pendingRoom?.id&&i.game_id);
   if(opened){
     await loadGame(opened.game_id);
@@ -477,9 +479,9 @@ function displayRoom(room){
 async function joinRoom(code){
   if(!session){roomCode=code;authDialog('login');return;}
   const room=await api('room_info',{code});
-  const confirm=room.mode==='classic'||window.confirm('Bạn đồng ý dùng '+modes[room.mode]+' trong ván '+room.minutes+' phút?');
+  const confirm=room.mode!=='full_ai'||window.confirm('Bạn đồng ý dùng '+modes[room.mode]+' trong ván '+room.minutes+' phút?');
   if(!confirm)return;
-  const game=await api('join',{code,confirm});
+  const game=await api('join',{code,confirm:room.mode==='full_ai'&&confirm});
   localStorage.setItem('dragon-game-'+userId(),game.id);
   await loadGame(game.id);
   roomCode=null;history.replaceState(null,'',location.pathname);
@@ -553,7 +555,7 @@ async function showPage(next,load=true){
   if(next==='history'){
     const games=result(await db.from('games').select('*').order('created_at',{ascending:false}).limit(60));
     if(page!==next)return;
-    listing.innerHTML=title+(games.length?games.map(g=>'<div class="list-row"><span>'+esc(names[g.white_id]?.display_name??'Trắng')+' — '+esc(names[g.black_id]?.display_name??'Đen')+' · '+modes[g.mode]+' · '+(g.result??reasons[g.reason]??'Đang đấu')+'</span><button data-open-game="'+g.id+'">'+(g.status==='active'?'Vào lại':'Xem ván')+'</button></div>').join(''):'<p>Chưa có trận đấu trực tuyến.</p>');
+    listing.innerHTML=title+(games.length?games.map(g=>'<div class="list-row"><span>'+esc(names[g.white_id]?.display_name??'Trắng')+' — '+esc(names[g.black_id]?.display_name??'Đen')+' · '+gameModeLabel(g.mode)+' · '+(g.result??reasons[g.reason]??'Đang đấu')+'</span><button data-open-game="'+g.id+'">'+(g.status==='active'?'Vào lại':'Xem ván')+'</button></div>').join(''):'<p>Chưa có trận đấu trực tuyến.</p>');
   }
   if(next==='friends'){
     const friends=result(await db.from('dragon_friends').select('*'));
