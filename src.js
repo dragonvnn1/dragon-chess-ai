@@ -425,7 +425,13 @@ bind('review',async()=>{
   $('evaluation-text').textContent=mistakes.length?'Sai lầm trong '+history.length+' lượt gần nhất':'Chưa thấy sai lầm lớn trong '+history.length+' lượt gần nhất';
   $('lines').innerHTML=mistakes.map(m=>'<li>'+esc(m)+'</li>').join('');
 });
-for(const id of Object.keys(practiceSettings)){
+for(const [id,{min,max}] of Object.entries(practiceSettings)){
+  bind(id,e=>{
+    const value=e.target.valueAsNumber;
+    if(!Number.isInteger(value)||value<min||value>max)return;
+    localStorage.setItem(practiceKey(id),String(value));
+    render();
+  },'input');
   bind(id,e=>{
     const input=e.target;
     const value=validPracticeElo(input.value,id);
