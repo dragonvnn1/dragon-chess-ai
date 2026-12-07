@@ -30,9 +30,9 @@
    <section id="result-panel" class="result-panel" aria-live="polite" hidden><div class="result-heading"><h3 id="result-title"></h3><strong id="result-score" aria-label="Tỷ số Trắng – Đen"></strong></div><p id="result-detail"></p><button id="replay-open" hidden>Xem lại ván</button></section>
    <div id="game-controls" hidden><p id="game-state"></p><div class="wrap" id="game-actions"></div></div>
    <section id="training-ratings" class="training-ratings" hidden aria-label="Thiết lập Elo luyện tập">
-     <label for="bot-elo">Elo mục tiêu của bot</label><input id="bot-elo" type="number" inputmode="numeric" min="1320" max="3190" step="1" value="1320">
-     <label for="practice-elo">Elo luyện tập của bạn</label><input id="practice-elo" type="number" inputmode="numeric" min="100" max="3500" step="1" value="1200">
-     <small>Bot hỗ trợ 1320–3190. Elo của bạn chỉ hiển thị trong luyện tập.</small>
+     <label for="bot-elo">Elo mục tiêu của bot</label><input id="bot-elo" type="number" inputmode="numeric" min="1" max="3190" step="1" value="1320">
+     <label for="practice-elo">Elo luyện tập của bạn</label><input id="practice-elo" type="number" inputmode="numeric" min="1" max="3500" step="1" value="1200">
+     <small>Bot hỗ trợ mức 1–3190. Dưới 1320 là độ khó tập sự mô phỏng. Elo của bạn chỉ hiển thị trong luyện tập.</small>
    </section>
    <div class="wrap local-actions"><button id="restart" hidden>Ván mới</button></div>
    <div id="engine-controls" hidden>

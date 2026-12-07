@@ -23,9 +23,10 @@ let soundOn=localStorage.getItem('sound')!=='off', audio, lastNotice, engine, en
 const gameId=()=>match?.id;
 const userId=()=>session?.user.id;
 const mine=()=>match?.black_id===userId()?'b':'w';
+const stockfishMinElo=1320;
 const practiceSettings={
-  'bot-elo':{min:1320,max:3190,initial:1320},
-  'practice-elo':{min:100,max:3500,initial:1200}
+  'bot-elo':{min:1,max:3190,initial:stockfishMinElo},
+  'practice-elo':{min:1,max:3500,initial:1200}
 };
 function practiceKey(id){return 'dragon-training-'+(userId()??'guest')+'-'+id;}
 function validPracticeElo(raw,id){
@@ -191,10 +192,12 @@ function render(animate=false){
   const side=orientation, other=side==='w'?'b':'w';
   function label(c){
     const color=c==='w'?'Trắng':'Đen',id=c==='w'?match?.white_id:match?.black_id;
-    if(localMode==='training')return [
-      c==='w'?(profile?.display_name||'Bạn'):'Bot Stockfish',
-      color+(c==='w'?' · Elo luyện tập ':' · Elo mục tiêu ')+practiceElo(c==='w'?'practice-elo':'bot-elo')
-    ];
+    if(localMode==='training'){
+      const elo=practiceElo(c==='w'?'practice-elo':'bot-elo');
+      if(c==='w')return [profile?.display_name||'Bạn',color+' · Elo luyện tập '+elo];
+      const novice=elo<stockfishMinElo;
+      return [novice?'Bot tập sự':'Bot Stockfish',color+(novice?' · Mức mô phỏng ':' · Elo mục tiêu ')+elo];
+    }
     return [id?(names[id]?.display_name||(id===userId()?'Bạn':'Đối thủ')):'Quân '+color.toLowerCase(),color+(id&&match.mode==='classic'?' · Elo '+(ratings[id]?.elo??1200):'')];
   }
   for(const [who,c] of [['player',side],['opponent',other]]){
@@ -305,7 +308,7 @@ function renderTurn(outcome=gameOutcome()){
   const label=$('board-turn');
   label.textContent=outcome?outcome.title:moveInFlight?'Đang gửi nước đi…':active
     ? !navigator.onLine?'Mất mạng · Đang chờ kết nối':myTurn?'Đến lượt bạn · '+(mine()==='w'?'Trắng':'Đen'):'Đến lượt đối thủ'
-    : match?'Ván đã kết thúc':localMode==='training'?(chess.turn()==='w'?'Đến lượt bạn · Luyện tập':'Bot Stockfish đang suy nghĩ…'):localMode==='analysis'?'Phân tích thế cờ':'Tạo phòng hoặc nhập mã để đấu';
+    : match?'Ván đã kết thúc':localMode==='training'?(chess.turn()==='w'?'Đến lượt bạn · Luyện tập':'Bot đang suy nghĩ…'):localMode==='analysis'?'Phân tích thế cờ':'Tạo phòng hoặc nhập mã để đấu';
   label.dataset.turn=outcome?.kind??(myTurn&&!moveInFlight?'you':'other');
   $('board-help').textContent=outcome?outcome.detail:active
     ? 'Chấm vàng là ô đi được. Vòng đỏ là ô ăn quân. Ô viền đỏ cam là nơi quân vừa bị ăn.'
@@ -378,9 +381,9 @@ async function playMove(from,to,promotion){
   const move=moveUci(chess,uci);clearEngine();render(true);if(!chess.isGameOver())tone(move);
   if(localMode==='training'&&!chess.isGameOver()){
     const board=chess, request=++engineRequest;
-    const entry=await analyze(board.fen(),{lines:1,elo:practiceElo('bot-elo'),moveTime:800});
-    if(board!==chess||request!==engineRequest||!entry.best)return;
-    const reply=moveUci(chess,entry.best);render(true);if(!chess.isGameOver())tone(reply);
+    const best=await trainingReply(board,practiceElo('bot-elo'));
+    if(board!==chess||request!==engineRequest||!best)return;
+    const reply=moveUci(chess,best);render(true);if(!chess.isGameOver())tone(reply);
   }
 }
 bind('board',e=>{
@@ -395,6 +398,20 @@ bind('board',e=>{
     }else return playMove(from,square);
   }else{selected=chess.get(square)?.color===chess.turn()&&square!==selected?square:null;showBoard();}
 });
+async function trainingReply(board,elo){
+  if(elo<stockfishMinElo){
+    // Very low levels choose legal moves at random. Stronger novice levels use
+    // the engine more often as the requested level approaches its native range.
+    const engineChance=Math.max(0,(elo-100)/(stockfishMinElo-100));
+    if(Math.random()>=engineChance){
+      const moves=board.moves({verbose:true});
+      const move=moves[Math.floor(Math.random()*moves.length)];
+      return move?move.from+move.to+(move.promotion??''):null;
+    }
+  }
+  const result=await analyze(board.fen(),{lines:1,elo:Math.max(stockfishMinElo,elo),moveTime:800});
+  return result.best;
+}
 function analyze(fen,{depth=12,lines=3,skill=20,elo,moveTime}={}){
   if(engine)engine.cancel();
   const worker=new Worker(new URL('engine/stockfish.js',document.baseURI));
